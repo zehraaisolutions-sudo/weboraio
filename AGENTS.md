@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Webora application architecture
+- Keep AI generation and protected project mutations in authenticated TanStack server functions, persist user-owned projects in Cloud with row-level access controls, and serve only published read-only projects publicly; this protects credentials and separates private drafts from shareable sites.
