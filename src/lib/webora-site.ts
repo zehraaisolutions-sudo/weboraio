@@ -3,12 +3,12 @@ import type { Json } from "@/integrations/supabase/types";
 export type WebsiteSection = {
   id: string;
   type: "hero" | "text" | "services" | "gallery" | "quote" | "contact";
-  eyebrow?: string;
+  eyebrow?: string | undefined;
   title: string;
   text: string;
-  image?: string;
-  bullets?: string[];
-  button?: string;
+  image?: string | undefined;
+  bullets?: string[] | undefined;
+  button?: string | undefined;
 };
 
 export type WebsiteDocument = {
@@ -20,6 +20,8 @@ export type WebsiteDocument = {
   sections: WebsiteSection[];
 };
 
+type Raw = { [K in "sections" | "type" | "eyebrow" | "title" | "text" | "image" | "bullets" | "button" | "palette" | "description" | "category"]?: unknown };
+
 const safeImage = (value: unknown) =>
   typeof value === "string" && /^https:\/\//.test(value) ? value : undefined;
 
@@ -27,11 +29,11 @@ export function parseWebsiteDocument(value: unknown, prompt: string): WebsiteDoc
   if (typeof value !== "object" || value === null || !("sections" in value)) {
     throw new Error("The generated website did not have a valid page structure.");
   }
-  const source = value as Record<string, unknown>;
+  const source = value as Raw;
   if (!Array.isArray(source.sections)) throw new Error("The generated sections were invalid.");
   const sections: WebsiteSection[] = source.sections.slice(0, 8).map((entry, index) => {
     if (typeof entry !== "object" || entry === null) throw new Error("A generated page section was invalid.");
-    const section = entry as Record<string, unknown>;
+    const section = entry as Raw;
     const allowed = ["hero", "text", "services", "gallery", "quote", "contact"] as const;
     const type = allowed.find((kind) => kind === section.type) ?? "text";
     return {

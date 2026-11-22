@@ -73,7 +73,7 @@ export const saveWebsite = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: website, error } = await context.supabase
       .from("websites")
-      .update({ title: data.title, prompt: data.prompt, site_data: data.siteData, updated_at: new Date().toISOString() })
+      .update({ title: data.title, prompt: data.prompt, site_data: parseWebsiteDocument(data.siteData, data.prompt), updated_at: new Date().toISOString() })
       .eq("id", data.id)
       .select("id, title, prompt, category, status, slug, site_data, created_at, updated_at")
       .single();
@@ -104,4 +104,65 @@ export const deleteWebsite = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("websites").delete().eq("id", data.id);
     if (error) throw new Error("This website couldn't be deleted. Please try again.");
     return { success: true };
+  });
+export const getWebsite = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value) => z.object({ id: z.string().uuid() }).parse(value))
+  .handler(async ({ data, context }) => {
+    const { data: website, error } = await context.supabase
+      .from("websites")
+      .select("id, title, prompt, category, status, slug, site_data, created_at, updated_at")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) throw new Error("This website couldn't be loaded. Please refresh.");
+    if (!website) throw new Error("This website wasn't found in your workspace.");
+    return website;
+  });
+
+const rewriteSchema = z.object({
+  brief: z.string().max(1800),
+  instruction: z.string().trim().min(3, "Tell Webora how to change this section.").max(400),
+  section: z.object({
+    type: z.string().max(20),
+    eyebrow: z.string().max(80).optional(),
+    title: z.string().max(160),
+    text: z.string().max(700),
+    bullets: z.array(z.string().max(200)).max(5).optional(),
+    button: z.string().max(60).optional(),
+  }),
+});
+
+export const rewriteSection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value) => rewriteSchema.parse(value))
+  .handler(async ({ data }) => {
+    const response = await generateResponse({
+      model: "openai/gpt-6-astra",
+      instructions:
+        "You rewrite one section of a small-business website. Return only a JSON object with keys eyebrow, title, text, bullets (array, optional), button (optional). Keep copy specific to the business brief. Never invent contact details, prices, or unverifiable claims.",
+      input: `Business brief: ${data.brief}\n\nCurrent ${data.section.type} section: ${JSON.stringify(data.section)}\n\nRequested change: ${data.instruction}`,
+      text: { format: { type: "json_object" } },
+    });
+    const outputText = response.output
+      .filter((item) => item.type === "message")
+      .flatMap((item) => item.content)
+      .filter((item) => item.type === "output_text")
+      .map((item) => item.text)
+      .join("");
+    let parsed: { eyebrow?: unknown; title?: unknown; text?: unknown; bullets?: unknown; button?: unknown };
+    try {
+      parsed = JSON.parse(outputText) as typeof parsed;
+    } catch {
+      throw new Error("The AI rewrite couldn't be read. Please try again.");
+    }
+    const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
+    return {
+      eyebrow: str(parsed.eyebrow, 80),
+      title: str(parsed.title, 160) ?? data.section.title,
+      text: str(parsed.text, 700) ?? data.section.text,
+      bullets: Array.isArray(parsed.bullets)
+        ? parsed.bullets.filter((b): b is string => typeof b === "string").slice(0, 5)
+        : undefined,
+      button: str(parsed.button, 60),
+    };
   });

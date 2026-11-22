@@ -63,7 +63,7 @@ function AuthPage() {
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
-        const profile = data.user.user_metadata.full_name ?? data.user.user_metadata.name;
+        const profile = data.user.user_metadata["full_name"] ?? data.user.user_metadata["name"];
         if (typeof profile === "string") await saveProfile({ data: { displayName: profile } });
         await finish();
       }
@@ -80,7 +80,7 @@ function AuthPage() {
       if (result.redirected) return;
       const { data, error } = await supabase.auth.getUser();
       if (error || !data.user) throw error ?? new Error("Sign-in did not finish. Please try again.");
-      const profile = data.user.user_metadata.full_name ?? data.user.user_metadata.name;
+      const profile = data.user.user_metadata["full_name"] ?? data.user.user_metadata["name"];
       if (typeof profile === "string") await saveProfile({ data: { displayName: profile } });
       await finish();
     } catch (error) {

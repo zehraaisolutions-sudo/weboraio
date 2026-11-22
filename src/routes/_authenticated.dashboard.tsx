@@ -11,7 +11,7 @@ import { deleteWebsite, listMyWebsites } from "@/lib/webora.functions";
 import type { Tables } from "@/integrations/supabase/types";
 import { readWebsiteDocument } from "@/lib/webora-site";
 
-type Website = Tables<"websites">;
+type Website = Omit<Tables<"websites">, "owner_id">;
 
 export const Route = createFileRoute("/_authenticated/dashboard")({ component: Dashboard });
 
@@ -34,7 +34,7 @@ function Dashboard() {
     void supabase.auth.getUser().then(({ data }) => {
       if (!active || !data.user) return;
       setProfile(data.user.email ?? "");
-      const name = data.user.user_metadata.full_name ?? data.user.user_metadata.name;
+      const name = data.user.user_metadata["full_name"] ?? data.user.user_metadata["name"];
       if (typeof name === "string") setDisplayName(name.split(" ")[0] ?? name);
       void refresh();
     });
